@@ -1,0 +1,20 @@
+# Environment and credentials
+.env
+*.env
+
+# Python cache & virtual environments
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+.venv/
+env/
+
+# Databases & local state
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log

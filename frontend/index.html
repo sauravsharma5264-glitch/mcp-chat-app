@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-900 text-slate-100">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Agentic Chat Assistant</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Custom Styling -->
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Marked.js for Markdown parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+</head>
+<body class="h-full flex flex-col antialiased bg-slate-950 font-sans selection:bg-indigo-500 selection:text-white">
+
+  <!-- Fixed Header -->
+  <header class="sticky top-0 z-30 flex-shrink-0 bg-slate-900/90 backdrop-blur border-b border-slate-800 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i class="fa-solid fa-robot text-white text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-white tracking-tight flex items-center gap-2">
+            MCP Agent Chat
+            <span class="text-[10px] uppercase font-semibold px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-full">v1.0</span>
+          </h1>
+          <p class="text-xs text-slate-400">FastAPI &bull; Model Context Protocol &bull; Tool-Calling</p>
+        </div>
+      </div>
+
+      <!-- Header Actions & Status Badges -->
+      <div class="flex items-center space-x-3">
+        <!-- MCP Server Connection Badge -->
+        <div id="mcpStatusBadge" class="hidden sm:flex items-center space-x-2 text-xs px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700">
+          <span class="relative flex h-2.5 w-2.5">
+            <span id="statusPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span id="statusDot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <span id="statusText" class="text-slate-300 font-medium">Connecting...</span>
+        </div>
+
+        <!-- Available Tools Modal Button -->
+        <button id="viewToolsBtn" title="Inspect Registered MCP Tools" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs border border-slate-700 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-toolbox text-indigo-400"></i>
+          <span class="hidden md:inline">Tools</span>
+        </button>
+
+        <!-- Clear Chat Button -->
+        <button id="clearChatBtn" title="Clear Conversation" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 text-xs border border-slate-700 hover:border-rose-800/60 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-trash-can"></i>
+          <span class="hidden md:inline">Clear</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Scrollable Chat History Container -->
+  <main id="chatScrollArea" class="flex-1 overflow-y-auto px-4 sm:px-6 py-6 scroll-smooth">
+    <div class="max-w-4xl mx-auto space-y-6">
+
+      <!-- Welcome Banner & Quick Prompts -->
+      <div id="welcomeBanner" class="bg-gradient-to-b from-slate-900 to-slate-900/50 border border-slate-800 rounded-2xl p-6 text-center space-y-4 shadow-xl">
+        <div class="inline-flex items-center justify-center p-3 bg-indigo-600/20 text-indigo-400 rounded-2xl mb-1 border border-indigo-500/20">
+          <i class="fa-solid fa-wand-magic-sparkles text-2xl"></i>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-bold text-white">Full-Stack MCP Agentic Chat</h2>
+        <p class="text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
+          Ask questions naturally. When required, the agent autonomously invokes external 
+          <strong class="text-indigo-300">Model Context Protocol (MCP) tools</strong> such as querying the local 
+          <span class="text-cyan-300">SQLite database</span>, fetching <span class="text-cyan-300">live server time</span>, or reading <span class="text-cyan-300">company policy documents</span>.
+        </p>
+
+        <!-- Quick Sample Action Chips -->
+        <div class="pt-2 flex flex-wrap gap-2 justify-center">
+          <button class="chip-btn" data-prompt="List all products with their price and stock from the SQLite database.">
+            <i class="fa-solid fa-database text-cyan-400 mr-1.5"></i> Show Products in DB
+          </button>
+          <button class="chip-btn" data-prompt="Find products cheaper than $100 in our database.">
+            <i class="fa-solid fa-tag text-emerald-400 mr-1.5"></i> Products under $100
+          </button>
+          <button class="chip-btn" data-prompt="What is the current UTC time and day?">
+            <i class="fa-solid fa-clock text-amber-400 mr-1.5"></i> Live UTC Time
+          </button>
+          <button class="chip-btn" data-prompt="What is our company return policy and warranty?">
+            <i class="fa-solid fa-file-lines text-indigo-400 mr-1.5"></i> Company Return Policy
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Messages Container -->
+      <div id="messagesContainer" class="space-y-6">
+        <!-- Chat messages dynamically rendered here -->
+      </div>
+
+      <!-- Loading State Indicator (Hidden by default) -->
+      <div id="loadingIndicator" class="hidden flex items-start space-x-3 text-slate-400">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center flex-shrink-0">
+          <i class="fa-solid fa-robot text-indigo-400 text-sm animate-pulse"></i>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl rounded-tl-none px-4 py-3 shadow-lg flex items-center space-x-3">
+          <div class="flex space-x-1.5">
+            <div class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce" style="animation-delay: 0s"></div>
+            <div class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce" style="animation-delay: 0.2s"></div>
+            <div class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce" style="animation-delay: 0.4s"></div>
+          </div>
+          <span id="loadingStatusText" class="text-xs text-slate-300 font-medium">Processing & executing MCP tools...</span>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Sticky Bottom Input Section -->
+  <footer class="sticky bottom-0 z-30 flex-shrink-0 bg-slate-950/90 backdrop-blur border-t border-slate-800 p-4">
+    <div class="max-w-4xl mx-auto">
+      <form id="chatForm" class="relative flex items-end gap-2 bg-slate-900 border border-slate-800 focus-within:border-indigo-500/80 rounded-2xl p-2 shadow-2xl transition duration-200">
+        <textarea
+          id="messageInput"
+          rows="1"
+          placeholder="Ask a question or request a database query... (Enter to send, Shift+Enter for new line)"
+          class="flex-1 max-h-36 bg-transparent text-slate-100 placeholder-slate-500 px-3 py-2 text-sm focus:outline-none resize-none overflow-y-auto"
+        ></textarea>
+        
+        <button
+          type="submit"
+          id="sendButton"
+          disabled
+          class="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white shadow-md transition flex-shrink-0 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+        >
+          <i class="fa-solid fa-paper-plane text-sm"></i>
+        </button>
+      </form>
+      <div class="flex justify-between items-center px-2 pt-2 text-[11px] text-slate-500">
+        <span>Model Context Protocol (MCP) Integrated</span>
+        <span>Backend: <span class="font-mono text-slate-400">http://127.0.0.1:8000</span></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Registered Tools Modal -->
+  <div id="toolsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl max-h-[80vh] flex flex-col shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-toolbox text-indigo-400"></i>
+          <h3 class="text-sm font-semibold text-white">Registered MCP Tools</h3>
+        </div>
+        <button id="closeToolsModal" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="toolsListContainer" class="p-4 overflow-y-auto space-y-3 text-xs">
+        <!-- Tools dynamically populated -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom JavaScript Logic -->
+  <script src="js/chat_logic.js"></script>
+</body>
+</html>
